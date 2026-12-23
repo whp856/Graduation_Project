@@ -1,3 +1,12 @@
+import 'element-plus/es/components/alert/style/css'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/checkbox/style/css'
+import 'element-plus/es/components/form/style/css'
+import 'element-plus/es/components/form-item/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/message/style/css'
+import './styles/variables.css'
+import './styles/element.css'
 import './assets/main.css'
 
 import { createApp } from 'vue'
@@ -5,9 +14,11 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
+import { setUnauthorizedHandler } from './api/http'
+import { useAuthStore } from './stores/auth'
 
 type ApiMode = 'mock' | 'real'
-// 解析 API 模式，根据环境变量 VITE_API_MODE 配置 API 模式
+
 function resolveApiMode(): ApiMode {
   const mode = import.meta.env.VITE_API_MODE
   if (mode !== 'mock' && mode !== 'real') {
@@ -19,19 +30,29 @@ function resolveApiMode(): ApiMode {
   return mode
 }
 
-// 如果是开发环境，且 API 模式为 mock，则启动模拟工作线程 用于模拟 API 响应 
 async function startMockWorkerIfNeeded(mode: ApiMode): Promise<void> {
   if (!import.meta.env.DEV || mode !== 'mock') return
   const { startMockWorker } = await import('./mocks/browser')
   await startMockWorker()
 }
-// 应用引导函数 用于初始化应用并挂载到 DOM 中  并根据 API 模式配置模拟工作线程或代理
+
 async function bootstrap(): Promise<void> {
   const mode = resolveApiMode()
   await startMockWorkerIfNeeded(mode)
   const app = createApp(App)
   app.use(createPinia())
   app.use(router)
+  setUnauthorizedHandler(() => {
+    const authStore = useAuthStore()
+    authStore.clearSession()
+    const current = router.currentRoute.value
+    if (current.name === 'login' || current.name === 'admin-login') return
+    const targetName = current.path.startsWith('/admin') ? 'admin-login' : 'login'
+    void router.push({
+      name: targetName,
+      query: { reason: 'expired', redirect: current.fullPath },
+    })
+  })
   app.mount('#app')
 }
 

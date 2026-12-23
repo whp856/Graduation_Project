@@ -72,12 +72,11 @@ function renderCaptchaSvg(code: string): string {
   const letters = code
     .split('')
     .map((char, index) => {
-      const x = 18 + index * 24
-      const rotate = index % 2 === 0 ? -8 : 8
-      return `<text x="${x}" y="28" font-size="22" font-family="monospace" fill="#2563EB" transform="rotate(${rotate} ${x} 22)">${char}</text>`
+      const x = 8 + index * 22
+      return `<text x="${x}" y="29" font-size="20" font-family="monospace" font-weight="600" fill="#0f172a">${char}</text>`
     })
     .join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="110" height="40" role="img" aria-label="captcha"><rect width="110" height="40" rx="6" fill="#EFF6FF"/>${letters}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="36" role="img" aria-label="captcha">${letters}</svg>`
 }
 
 function generateEmailCode(): string {
