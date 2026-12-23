@@ -4,25 +4,46 @@
   --cn-color-primary: #2563eb;
   --cn-color-primary-hover: #1d4ed8;
   --cn-color-primary-active: #1e40af;
+  --cn-color-primary-cyan: #0284c7;
   --cn-color-primary-soft: #eff6ff;
   --cn-color-primary-soft-strong: #dbeafe;
-  --cn-color-brand-navy: #132449;
-  --cn-color-brand-light: #dbeafe;
-  --cn-color-wave: #93c4fd;
+  --cn-color-primary-shadow: rgba(37, 99, 235, 0.25);
+  --cn-color-focus-soft: rgba(37, 99, 235, 0.12);
+  --cn-color-disabled: #94a3b8;
+  /* 品牌视觉（登录/注册左侧科技感面板） */
+  --cn-color-brand-bg-1: #112240;
+  --cn-color-brand-bg-2: #070d19;
+  --cn-color-brand-bg-3: #040811;
+  --cn-color-brand-cyan: #38bdf8;
+  --cn-color-brand-blue: #3b82f6;
+  --cn-color-brand-teal: #22d3ee;
+  --cn-color-brand-sky: #bae6fd;
+  --cn-color-brand-subtle: #cbd5e1;
+  --cn-color-brand-muted: #94a3b8;
+  --cn-color-brand-grid: rgba(56, 189, 248, 0.06);
+  --cn-color-brand-glow: rgba(37, 99, 235, 0.24);
+  --cn-color-brand-glow-soft: rgba(6, 182, 212, 0.06);
+  --cn-color-brand-shadow: rgba(56, 189, 248, 0.75);
+  --cn-color-brand-title-shadow: rgba(14, 165, 233, 0.2);
+  --cn-color-brand-divider: rgba(148, 163, 184, 0.35);
+  --cn-color-brand-mask: rgba(0, 0, 0, 0.9);
 
   /* 文本 */
   --cn-color-text: #0f172a;
+  --cn-color-text-label: #334155;
   --cn-color-text-secondary: #475569;
   --cn-color-text-muted: #64748b;
   --cn-color-text-inverse: #f8fafc;
 
   /* 背景与边框 */
-  --cn-color-page-bg: #f8f9fb;
+  --cn-color-page-bg: #f8fafc;
   --cn-color-surface: #ffffff;
   --cn-color-surface-muted: #f1f5f9;
   --cn-color-border: #e2e8f0;
   --cn-color-border-strong: #cbd5e1;
   --cn-color-input-border: #64748b;
+  --cn-color-input-border-soft: #cbd5e1;
+  --cn-color-input-border-hover: #94a3b8;
 
   /* 状态色 */
   --cn-color-success: #166534;
@@ -35,12 +56,19 @@
     'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', sans-serif;
   --cn-font-size-xs: 12px;
+  --cn-font-size-label: 13px;
+  --cn-font-size-input: 13.5px;
   --cn-font-size-sm: 14px;
   --cn-font-size-base: 15px;
   --cn-font-size-md: 17px;
   --cn-font-size-lg: 20px;
+  --cn-font-size-title: 24px;
   --cn-font-size-xl: 29px;
   --cn-font-size-display: 42px;
+
+  /* 控件高度 */
+  --cn-control-height: 40px;
+  --cn-button-height: 42px;
 
   /* 间距 */
   --cn-space-1: 4px;

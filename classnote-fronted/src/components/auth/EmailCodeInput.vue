@@ -42,7 +42,8 @@ const emit = defineEmits<{
 <style scoped>
 .email-code-input {
   display: flex;
-  gap: 16px;
+  align-items: center;
+  gap: 10px;
   width: 100%;
 }
 
@@ -52,21 +53,29 @@ const emit = defineEmits<{
 }
 
 .email-code-input__send {
-  flex: 0 0 190px;
-  height: 44px;
-  padding: 0 10px;
+  flex: 0 0 auto;
+  height: var(--cn-control-height);
+  padding: 0 14px;
   border: 0;
   border-radius: var(--cn-radius-sm);
-  background: var(--cn-color-primary-soft);
-  color: var(--cn-color-primary-hover);
-  font-size: var(--cn-font-size-sm);
+  background: linear-gradient(135deg, var(--cn-color-primary), var(--cn-color-primary-hover));
+  color: var(--cn-color-surface);
+  font-family: inherit;
+  font-size: var(--cn-font-size-label);
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--cn-transition);
+  transition:
+    opacity var(--cn-transition),
+    transform 0.1s ease;
 }
 
 .email-code-input__send:hover:not(:disabled) {
-  background: var(--cn-color-primary-soft-strong);
+  opacity: 0.92;
+}
+
+.email-code-input__send:active:not(:disabled) {
+  transform: scale(0.995);
 }
 
 .email-code-input__send:focus-visible {
@@ -75,22 +84,12 @@ const emit = defineEmits<{
 }
 
 .email-code-input__send:disabled {
-  background: var(--cn-color-surface-muted);
-  color: #94a3b8;
+  background: var(--cn-color-disabled);
+  color: var(--cn-color-surface);
   cursor: not-allowed;
 }
 
 .email-code-input.is-invalid .email-code-input__field :deep(.el-input__wrapper) {
   box-shadow: 0 0 0 1px var(--cn-color-danger) inset;
-}
-
-@media (max-width: 420px) {
-  .email-code-input {
-    gap: 10px;
-  }
-
-  .email-code-input__send {
-    flex-basis: 132px;
-  }
 }
 </style>

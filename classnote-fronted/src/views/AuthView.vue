@@ -1,19 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  ElCheckbox,
-  ElForm,
-  ElFormItem,
-  ElInput,
-  type FormInstance,
-  type FormRules,
-} from 'element-plus'
+import { ElCheckbox, ElForm, ElFormItem, type FormInstance, type FormRules } from 'element-plus'
 
 import AuthCard from '@/components/auth/AuthCard.vue'
+import AuthInput from '@/components/auth/AuthInput.vue'
 import CaptchaInput from '@/components/auth/CaptchaInput.vue'
 import EmailCodeInput from '@/components/auth/EmailCodeInput.vue'
-import PasswordStrengthBar from '@/components/auth/PasswordStrengthBar.vue'
 import {
   confirmPasswordReset,
   getCaptcha,
@@ -28,14 +21,11 @@ import type { CaptchaResponse, LoginPayload } from '@/types/auth'
 import { evaluatePassword } from '@/utils/password'
 
 type AuthScreen = 'login' | 'register' | 'reset'
-type ResetStep = 1 | 2 | 3
 
 interface ValidationResult {
   valid: boolean
   message: string
 }
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const route = useRoute()
 const router = useRouter()
@@ -162,13 +152,25 @@ const loginBlocked = ref(false)
 const lockRemainingSeconds = ref(0)
 let lockTimer: ReturnType<typeof setInterval> | undefined
 
+const loginCaptchaRequired = computed(() => loginFailedCount.value >= 3 || loginCaptchaForced.value)
+const loginLocked = computed(() => lockRemainingSeconds.value > 0 || loginBlocked.value)
+
 const loginRules: FormRules = {
   username_or_email: [{ required: true, message: '请输入用户名或邮箱', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  captcha_code: [
+    {
+      validator: (_rule: unknown, value: unknown, callback: (error?: Error) => void) => {
+        if (loginCaptchaRequired.value && !String(value ?? '').trim()) {
+          callback(new Error('请输入图形验证码'))
+          return
+        }
+        callback()
+      },
+      trigger: 'blur',
+    },
+  ],
 }
-
-const loginCaptchaRequired = computed(() => loginFailedCount.value >= 3 || loginCaptchaForced.value)
-const loginLocked = computed(() => lockRemainingSeconds.value > 0 || loginBlocked.value)
 const lockText = computed(() => {
   const minutes = Math.floor(lockRemainingSeconds.value / 60)
   const seconds = lockRemainingSeconds.value % 60
@@ -241,11 +243,7 @@ async function handleLogin(): Promise<void> {
   if (loginLoading.value || loginLocked.value) return
   const result = await validateForm(loginFormRef.value)
   if (!result.valid) {
-    loginError.value = result.message
-    return
-  }
-  if (loginCaptchaRequired.value && !loginForm.captcha_code.trim()) {
-    loginError.value = '请输入图形验证码'
+    loginError.value = ''
     return
   }
   loginError.value = ''
@@ -326,7 +324,7 @@ const registerRules: FormRules = {
     { min: 1, max: 32, message: '昵称长度需为 1~32 位', trigger: 'blur' },
   ],
   email: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { required: true, message: '请输入QQ邮箱', trigger: 'blur' },
     { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
   ],
   captcha_code: [
@@ -388,24 +386,20 @@ function handleRegisterError(error: unknown): void {
 
 async function sendRegisterCode(): Promise<void> {
   if (registerSending.value || registerCountdown.value > 0) return
-  registerError.value = ''
-  const email = registerForm.email.trim().toLowerCase()
-  if (!EMAIL_PATTERN.test(email)) {
-    registerError.value = '请输入正确的邮箱'
-    return
-  }
-  if (!registerForm.captcha_code.trim()) {
-    registerError.value = '请输入图形验证码'
+  const result = await validateFields(registerFormRef.value, ['email', 'captcha_code'])
+  if (!result.valid) {
+    registerError.value = ''
     return
   }
   if (!captcha.value) {
     registerError.value = '图形验证码未加载，请点击图片刷新'
     return
   }
+  registerError.value = ''
   registerSending.value = true
   try {
     const data = await sendEmailCode({
-      email,
+      email: registerForm.email.trim().toLowerCase(),
       captcha_id: captcha.value.captcha_id,
       captcha_code: registerForm.captcha_code.trim(),
     })
@@ -441,7 +435,7 @@ async function handleRegister(): Promise<void> {
   if (registerLoading.value) return
   const result = await validateForm(registerFormRef.value)
   if (!result.valid) {
-    registerError.value = result.message
+    registerError.value = ''
     return
   }
   if (!registerChallengeId.value) {
@@ -473,7 +467,6 @@ async function handleRegister(): Promise<void> {
 
 /* ---------- 找回密码 ---------- */
 
-const resetStep = ref<ResetStep>(1)
 const resetForm = reactive({
   email: '',
   captcha_code: '',
@@ -486,17 +479,15 @@ const resetChallengeId = ref('')
 const resetTicket = ref('')
 const resetError = ref('')
 const resetSending = ref(false)
-const resetVerifying = ref(false)
 const resetLoading = ref(false)
 const resetCountdown = ref(0)
 const resetCodeSent = ref(false)
-const resetVerified = ref(false)
 const resetDone = ref(false)
 let resetTimer: ReturnType<typeof setInterval> | undefined
 
 const resetRules: FormRules = {
   email: [
-    { required: true, message: '请输入高校邮箱', trigger: 'blur' },
+    { required: true, message: '请输入QQ邮箱', trigger: 'blur' },
     { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
   ],
   captcha_code: [
@@ -517,37 +508,11 @@ const resetRules: FormRules = {
   ],
 }
 
-const resetStepNumber = computed(() => {
-  if (resetStep.value === 1) return '01 / 03'
-  if (resetStep.value === 2) return '02 / 03'
-  return '03 / 03'
-})
-const resetStepName = computed(() => {
-  if (resetStep.value === 1) return '核验邮箱'
-  if (resetStep.value === 2) return '确认邮件验证码'
-  return '设置新密码'
-})
 const resetPrimaryLabel = computed(() => {
-  if (resetStep.value === 1) {
-    if (resetSending.value) return '发送中…'
-    if (resetCodeSent.value) return '填写邮件验证码'
-    if (resetCountdown.value > 0) return `重新发送（${resetCountdown.value}s）`
-    return '发送验证码'
-  }
-  if (resetStep.value === 2) {
-    if (resetVerifying.value) return '验证中…'
-    return resetVerified.value ? '继续设置密码' : '验证邮箱'
-  }
   if (resetLoading.value) return '提交中…'
   return resetDone.value ? '重新登录' : '重置密码'
 })
-const resetPrimaryDisabled = computed(() => {
-  if (resetStep.value === 1) {
-    return resetSending.value || (!resetCodeSent.value && resetCountdown.value > 0)
-  }
-  if (resetStep.value === 2) return resetVerifying.value
-  return resetLoading.value
-})
+const resetPrimaryDisabled = computed(() => resetLoading.value)
 
 function stopResetCountdown(): void {
   if (resetTimer) {
@@ -600,11 +565,9 @@ function resetResetForm(): void {
   resetForm.confirm_password = ''
   resetChallengeId.value = ''
   resetTicket.value = ''
-  resetStep.value = 1
   resetError.value = ''
   resetCountdown.value = 0
   resetCodeSent.value = false
-  resetVerified.value = false
   resetDone.value = false
   stopResetCountdown()
   resetFormRef.value?.clearValidate()
@@ -614,7 +577,7 @@ async function sendResetCode(): Promise<void> {
   if (resetSending.value) return
   const result = await validateFields(resetFormRef.value, ['email', 'captcha_code'])
   if (!result.valid) {
-    resetError.value = result.message
+    resetError.value = ''
     return
   }
   if (!captcha.value) {
@@ -631,9 +594,11 @@ async function sendResetCode(): Promise<void> {
     })
     resetChallengeId.value = data.challenge_id
     resetCodeSent.value = true
+    resetTicket.value = ''
     startResetCountdown(data.resend_cooldown_seconds)
     resetForm.captcha_code = ''
-    await loadCaptcha()
+    resetError.value = ''
+    void loadCaptcha()
   } catch (error) {
     handleResetError(error)
   } finally {
@@ -641,21 +606,15 @@ async function sendResetCode(): Promise<void> {
   }
 }
 
-function backToResetStepOne(): void {
-  resetStep.value = 1
-  resetCodeSent.value = false
-  resetVerified.value = false
-  resetForm.email_code = ''
-  resetForm.captcha_code = ''
-  resetError.value = ''
-  void loadCaptcha()
-}
-
-async function verifyResetCode(): Promise<void> {
-  if (resetVerifying.value) return
-  const result = await validateFields(resetFormRef.value, ['email_code'])
+async function confirmReset(): Promise<void> {
+  if (resetLoading.value) return
+  const result = await validateFields(resetFormRef.value, [
+    'email_code',
+    'new_password',
+    'confirm_password',
+  ])
   if (!result.valid) {
-    resetError.value = result.message
+    resetError.value = ''
     return
   }
   if (!resetChallengeId.value) {
@@ -663,44 +622,27 @@ async function verifyResetCode(): Promise<void> {
     return
   }
   resetError.value = ''
-  resetVerifying.value = true
-  try {
-    const data = await verifyPasswordReset({
-      email: resetForm.email.trim().toLowerCase(),
-      challenge_id: resetChallengeId.value,
-      email_code: resetForm.email_code.trim(),
-    })
-    resetTicket.value = data.reset_ticket
-    resetVerified.value = true
-  } catch (error) {
-    handleResetError(error)
-  } finally {
-    resetVerifying.value = false
-  }
-}
-
-async function confirmReset(): Promise<void> {
-  if (resetLoading.value) return
-  const result = await validateFields(resetFormRef.value, ['new_password', 'confirm_password'])
-  if (!result.valid) {
-    resetError.value = result.message
-    return
-  }
-  if (!resetTicket.value) {
-    resetError.value = '请先完成邮箱验证'
-    resetStep.value = 1
-    return
-  }
-  resetError.value = ''
   resetLoading.value = true
   try {
+    let ticket = resetTicket.value
+    if (!ticket) {
+      const verified = await verifyPasswordReset({
+        email: resetForm.email.trim().toLowerCase(),
+        challenge_id: resetChallengeId.value,
+        email_code: resetForm.email_code.trim(),
+      })
+      ticket = verified.reset_ticket
+      resetTicket.value = ticket
+    }
     await confirmPasswordReset({
-      reset_ticket: resetTicket.value,
+      reset_ticket: ticket,
       new_password: resetForm.new_password,
       confirm_password: resetForm.confirm_password,
     })
     resetDone.value = true
   } catch (error) {
+    const apiError = toApiError(error, '操作失败，请稍后重试')
+    if (apiError.code === 40015) resetTicket.value = ''
     handleResetError(error)
   } finally {
     resetLoading.value = false
@@ -708,24 +650,6 @@ async function confirmReset(): Promise<void> {
 }
 
 async function handleResetPrimary(): Promise<void> {
-  if (resetStep.value === 1) {
-    if (resetCodeSent.value) {
-      resetError.value = ''
-      resetStep.value = 2
-      return
-    }
-    await sendResetCode()
-    return
-  }
-  if (resetStep.value === 2) {
-    if (resetVerified.value) {
-      resetError.value = ''
-      resetStep.value = 3
-      return
-    }
-    await verifyResetCode()
-    return
-  }
   if (resetDone.value) {
     finishReset()
     return
@@ -753,13 +677,9 @@ const heading = computed(() => {
   return isAdminLogin.value ? '管理端登录' : '登录聆课'
 })
 
-const headerSubtitle = computed(() => {
-  if (screen.value === 'register') return '已有账号可直接登录'
-  if (screen.value === 'reset') {
-    return resetDone.value ? '密码已重置，请重新登录' : '请输入账号信息继续'
-  }
-  return '请输入账号信息继续'
-})
+const headerSubtitle = computed(() =>
+  screen.value === 'reset' && resetDone.value ? '密码已重置，请重新登录' : '',
+)
 
 const headerError = computed(() => {
   if (screen.value === 'login') {
@@ -842,7 +762,7 @@ onBeforeUnmount(() => {
       <header class="auth-header">
         <h2 class="auth-title">{{ heading }}</h2>
         <p v-if="headerError" class="auth-message is-error">{{ headerError }}</p>
-        <p v-else class="auth-message">{{ headerSubtitle }}</p>
+        <p v-else-if="headerSubtitle" class="auth-message">{{ headerSubtitle }}</p>
       </header>
 
       <!-- 登录 -->
@@ -852,47 +772,47 @@ onBeforeUnmount(() => {
         class="auth-form auth-form--login"
         :model="loginForm"
         :rules="loginRules"
-        :show-message="false"
         hide-required-asterisk
         label-position="top"
         size="large"
         @submit.prevent="handleLogin"
       >
         <ElFormItem label="用户名或邮箱" prop="username_or_email">
-          <ElInput
+          <AuthInput
             v-model="loginForm.username_or_email"
+            icon="user"
             placeholder="请输入用户名或邮箱"
             autocomplete="username"
           />
         </ElFormItem>
 
         <ElFormItem label="密码" prop="password">
-          <ElInput
+          <AuthInput
             v-model="loginForm.password"
             type="password"
+            icon="lock"
+            show-eye
             placeholder="请输入密码"
             autocomplete="current-password"
           />
         </ElFormItem>
 
-        <div class="login-captcha-slot">
-          <ElFormItem
-            v-if="loginCaptchaRequired && !loginLocked"
-            label="图形验证码"
-            prop="captcha_code"
-          >
-            <CaptchaInput
-              v-model="loginForm.captcha_code"
-              :captcha-image="captcha?.captcha_image"
-              :loading="captchaLoading"
-              :invalid="loginError === '图形验证码有误，请重新填写'"
-              @refresh="loadCaptcha"
-            />
-          </ElFormItem>
-        </div>
+        <ElFormItem
+          v-if="loginCaptchaRequired && !loginLocked"
+          label="图形验证码"
+          prop="captcha_code"
+        >
+          <CaptchaInput
+            v-model="loginForm.captcha_code"
+            :captcha-image="captcha?.captcha_image"
+            :loading="captchaLoading"
+            :invalid="loginError === '图形验证码有误，请重新填写'"
+            @refresh="loadCaptcha"
+          />
+        </ElFormItem>
 
         <div class="login-options">
-          <ElCheckbox v-model="loginForm.remember_me">记住我 30 天（默认 7 天）</ElCheckbox>
+          <ElCheckbox v-model="loginForm.remember_me">记住我</ElCheckbox>
           <button type="button" class="auth-pill" @click="goScreen('reset')">忘记密码</button>
         </div>
 
@@ -929,7 +849,6 @@ onBeforeUnmount(() => {
         class="auth-form auth-form--register"
         :model="registerForm"
         :rules="registerRules"
-        :show-message="false"
         hide-required-asterisk
         label-position="top"
         size="large"
@@ -937,21 +856,29 @@ onBeforeUnmount(() => {
       >
         <div class="auth-form__grid">
           <ElFormItem label="用户名" prop="username">
-            <ElInput
+            <AuthInput
               v-model="registerForm.username"
-              placeholder="student01"
+              icon="user"
+              placeholder="请输入用户名"
               autocomplete="username"
             />
           </ElFormItem>
           <ElFormItem label="昵称" prop="nickname">
-            <ElInput v-model="registerForm.nickname" placeholder="林同学" autocomplete="nickname" />
+            <AuthInput
+              v-model="registerForm.nickname"
+              icon="smile"
+              placeholder="请输入昵称"
+              autocomplete="nickname"
+            />
           </ElFormItem>
         </div>
 
-        <ElFormItem label="邮箱" prop="email">
-          <ElInput
+        <ElFormItem label="QQ邮箱" prop="email">
+          <AuthInput
             v-model="registerForm.email"
-            placeholder="lin@example.edu.cn"
+            type="email"
+            icon="email"
+            placeholder="请输入QQ邮箱"
             autocomplete="email"
           />
         </ElFormItem>
@@ -986,22 +913,24 @@ onBeforeUnmount(() => {
           prop="password"
           :class="{ 'is-invalid': registerError === '请使用至少三类字符' }"
         >
-          <ElInput
+          <AuthInput
             v-model="registerForm.password"
             type="password"
+            icon="lock"
+            show-eye
             placeholder="请输入密码"
             autocomplete="new-password"
           />
         </ElFormItem>
 
         <ElFormItem label="确认密码" prop="confirm_password">
-          <ElInput
+          <AuthInput
             v-model="registerForm.confirm_password"
             type="password"
+            icon="lock"
             placeholder="请再次输入密码"
             autocomplete="new-password"
           />
-          <PasswordStrengthBar :password="registerForm.password" />
         </ElFormItem>
 
         <div class="auth-actions">
@@ -1029,88 +958,79 @@ onBeforeUnmount(() => {
         class="auth-form auth-form--reset"
         :model="resetForm"
         :rules="resetRules"
-        :show-message="false"
         hide-required-asterisk
         label-position="top"
         size="large"
         @submit.prevent
       >
-        <p class="reset-steps">
-          <span class="reset-steps__number">{{ resetStepNumber }}</span>
-          <span>{{ resetStepName }}</span>
-        </p>
+        <ElFormItem label="QQ邮箱" prop="email">
+          <AuthInput
+            v-model="resetForm.email"
+            type="email"
+            icon="email"
+            placeholder="请输入注册时的QQ邮箱"
+            autocomplete="email"
+            :disabled="resetDone"
+          />
+        </ElFormItem>
 
-        <div class="auth-form__content">
-          <template v-if="resetStep === 1">
-            <ElFormItem label="高校邮箱" prop="email">
-              <ElInput
-                v-model="resetForm.email"
-                placeholder="lin@example.edu.cn"
-                autocomplete="email"
-              />
-            </ElFormItem>
-            <ElFormItem label="图形验证码" prop="captcha_code">
-              <CaptchaInput
-                v-model="resetForm.captcha_code"
-                :captcha-image="captcha?.captcha_image"
-                :loading="captchaLoading"
-                :invalid="resetError === '图形验证码有误，请重试'"
-                @refresh="loadCaptcha"
-              />
-            </ElFormItem>
-            <p v-if="resetCodeSent" class="auth-hint auth-hint--success">
-              邮件已发送，{{
-                resetCountdown > 0 ? `${resetCountdown} 秒后可重新获取。` : '可重新获取。'
-              }}
-            </p>
-          </template>
+        <ElFormItem label="图形验证码" prop="captcha_code">
+          <CaptchaInput
+            v-model="resetForm.captcha_code"
+            :captcha-image="captcha?.captcha_image"
+            :loading="captchaLoading"
+            :disabled="resetDone"
+            :invalid="resetError === '图形验证码有误，请重试'"
+            @refresh="loadCaptcha"
+          />
+        </ElFormItem>
 
-          <template v-else-if="resetStep === 2">
-            <ElFormItem label="邮件验证码" prop="email_code">
-              <ElInput
-                v-model="resetForm.email_code"
-                maxlength="6"
-                inputmode="numeric"
-                placeholder="请输入 6 位邮件验证码"
-                autocomplete="one-time-code"
-              />
-            </ElFormItem>
-            <button type="button" class="auth-chip" @click="backToResetStepOne">重新获取</button>
-            <p v-if="resetVerified" class="auth-hint auth-hint--success">
-              验证通过，请在 5 分钟内重设密码。
-            </p>
-          </template>
+        <ElFormItem label="邮件验证码" prop="email_code">
+          <EmailCodeInput
+            v-model="resetForm.email_code"
+            :countdown="resetCountdown"
+            :sending="resetSending"
+            :disabled="resetDone"
+            :invalid="resetError === '邮件验证码不正确，请重试'"
+            @send="sendResetCode"
+          />
+          <p v-if="resetCodeSent && !resetDone" class="auth-hint auth-hint--success">
+            验证码已发送至 {{ resetForm.email }}，{{
+              resetCountdown > 0 ? `${resetCountdown} 秒后可重新获取。` : '可重新获取。'
+            }}
+          </p>
+        </ElFormItem>
 
-          <template v-else>
-            <ElFormItem
-              label="新密码"
-              prop="new_password"
-              :class="{ 'is-invalid': resetError === '请使用至少三类字符' }"
-            >
-              <ElInput
-                v-model="resetForm.new_password"
-                type="password"
-                placeholder="请输入新密码"
-                autocomplete="new-password"
-                :disabled="resetDone"
-              />
-            </ElFormItem>
-            <ElFormItem
-              label="确认密码"
-              prop="confirm_password"
-              :class="{ 'is-invalid': resetError === '两次密码不一致' }"
-            >
-              <ElInput
-                v-model="resetForm.confirm_password"
-                type="password"
-                placeholder="请再次输入新密码"
-                autocomplete="new-password"
-                :disabled="resetDone"
-              />
-              <PasswordStrengthBar :password="resetForm.new_password" />
-            </ElFormItem>
-          </template>
-        </div>
+        <ElFormItem
+          label="新密码"
+          prop="new_password"
+          :class="{ 'is-invalid': resetError === '请使用至少三类字符' }"
+        >
+          <AuthInput
+            v-model="resetForm.new_password"
+            type="password"
+            icon="lock"
+            show-eye
+            placeholder="请输入新密码"
+            autocomplete="new-password"
+            :disabled="resetDone"
+          />
+        </ElFormItem>
+
+        <ElFormItem
+          label="确认密码"
+          prop="confirm_password"
+          :class="{ 'is-invalid': resetError === '两次密码不一致' }"
+        >
+          <AuthInput
+            v-model="resetForm.confirm_password"
+            type="password"
+            icon="lock"
+            placeholder="请再次输入新密码"
+            autocomplete="new-password"
+            :disabled="resetDone"
+          />
+        </ElFormItem>
 
         <div class="auth-actions">
           <button
@@ -1136,29 +1056,20 @@ onBeforeUnmount(() => {
 }
 
 .auth-header {
-  margin-bottom: 28px;
-}
-
-.auth-screen--login .auth-header {
-  margin-bottom: 62px;
-}
-
-.auth-screen--reset .auth-header {
-  margin-bottom: 44px;
+  margin-bottom: 24px;
 }
 
 .auth-title {
   color: var(--cn-color-text);
-  font-size: var(--cn-font-size-xl);
-  font-weight: 700;
+  font-size: var(--cn-font-size-title);
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.3px;
 }
 
 .auth-message {
-  margin-top: 14px;
+  margin-top: 8px;
   color: var(--cn-color-text-secondary);
-  font-size: var(--cn-font-size-base);
+  font-size: var(--cn-font-size-label);
   line-height: 1.5;
 }
 
@@ -1167,22 +1078,14 @@ onBeforeUnmount(() => {
 }
 
 .auth-form :deep(.el-form-item) {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .auth-form :deep(.el-form-item__label) {
   height: auto;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   padding: 0;
   line-height: 1.35;
-}
-
-.auth-form--login :deep(.el-form-item) {
-  margin-bottom: 32px;
-}
-
-.auth-form--reset :deep(.el-form-item) {
-  margin-bottom: 24px;
 }
 
 .auth-form :deep(.el-form-item.is-invalid .el-input__wrapper) {
@@ -1192,40 +1095,31 @@ onBeforeUnmount(() => {
 .auth-form__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.login-captcha-slot {
-  min-height: 92px;
-}
-
-.login-captcha-slot :deep(.el-form-item) {
-  margin-bottom: 0;
+  gap: 12px;
 }
 
 .login-options {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 32px;
+  margin: 4px 0 22px;
+  font-size: var(--cn-font-size-label);
 }
 
 .login-options :deep(.el-checkbox) {
-  height: 38px;
+  height: auto;
 }
 
 .auth-pill {
-  height: 38px;
-  padding: 0 14px;
+  padding: 0;
   border: 0;
-  border-radius: var(--cn-radius-sm);
-  background: var(--cn-color-surface);
-  color: var(--cn-color-text-secondary);
-  font-size: var(--cn-font-size-sm);
+  border-radius: 4px;
+  background: none;
+  color: var(--cn-color-text-muted);
+  font-family: inherit;
+  font-size: var(--cn-font-size-label);
   cursor: pointer;
-  transition:
-    color var(--cn-transition),
-    background-color var(--cn-transition);
+  transition: color var(--cn-transition);
 }
 
 .auth-pill:hover {
@@ -1240,17 +1134,12 @@ onBeforeUnmount(() => {
 .auth-actions {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
 }
 
-.auth-form--register .auth-actions {
-  gap: 16px;
-  margin-top: 4px;
-}
-
+.auth-form--register .auth-actions,
 .auth-form--reset .auth-actions {
-  gap: 20px;
-  margin-top: 24px;
+  margin-top: 4px;
 }
 
 .auth-button {
@@ -1267,7 +1156,9 @@ onBeforeUnmount(() => {
   transition:
     background-color var(--cn-transition),
     color var(--cn-transition),
-    border-color var(--cn-transition);
+    border-color var(--cn-transition),
+    opacity var(--cn-transition),
+    transform 0.1s ease;
 }
 
 .auth-button:focus-visible {
@@ -1276,35 +1167,43 @@ onBeforeUnmount(() => {
 }
 
 .auth-button--primary {
-  height: 50px;
-  background: var(--cn-color-primary);
-  color: #ffffff;
+  height: var(--cn-button-height);
+  background: linear-gradient(90deg, var(--cn-color-primary) 0%, var(--cn-color-primary-cyan) 100%);
+  box-shadow: 0 4px 14px var(--cn-color-primary-shadow);
+  color: var(--cn-color-surface);
 }
 
 .auth-button--primary:hover:not(:disabled) {
-  background: var(--cn-color-primary-hover);
+  opacity: 0.94;
+}
+
+.auth-button--primary:active:not(:disabled) {
+  transform: scale(0.995);
 }
 
 .auth-button--primary:disabled {
-  background: #f0f4f9;
-  color: var(--cn-color-text-secondary);
+  background: var(--cn-color-disabled);
+  box-shadow: none;
+  color: var(--cn-color-surface);
   cursor: not-allowed;
 }
 
 .auth-button--secondary {
-  height: 38px;
+  height: var(--cn-button-height);
+  border-color: var(--cn-color-border);
   background: var(--cn-color-surface);
   color: var(--cn-color-text-secondary);
 }
 
 .auth-button--secondary:hover {
+  border-color: var(--cn-color-border-strong);
   background: var(--cn-color-surface-muted);
   color: var(--cn-color-text);
 }
 
 .auth-button--outline {
-  height: 38px;
-  border-color: var(--cn-color-input-border);
+  height: var(--cn-button-height);
+  border-color: var(--cn-color-input-border-soft);
   background: var(--cn-color-surface);
   color: var(--cn-color-text-secondary);
 }
@@ -1314,29 +1213,10 @@ onBeforeUnmount(() => {
   color: var(--cn-color-primary);
 }
 
-.reset-steps {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 0 0 44px;
-  color: var(--cn-color-primary-hover);
-  font-size: var(--cn-font-size-md);
-  font-weight: 600;
-  letter-spacing: 0.3px;
-}
-
-.reset-steps__number {
-  letter-spacing: 1px;
-}
-
-.auth-form__content {
-  min-height: 250px;
-}
-
 .auth-hint {
   width: 100%;
   margin-top: 6px;
-  font-size: var(--cn-font-size-base);
+  font-size: var(--cn-font-size-label);
   line-height: 1.5;
 }
 
@@ -1344,56 +1224,10 @@ onBeforeUnmount(() => {
   color: var(--cn-color-success);
 }
 
-.auth-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  padding: 0 14px;
-  margin-top: 2px;
-  border: 0;
-  border-radius: var(--cn-radius-sm);
-  background: var(--cn-color-primary-soft);
-  color: var(--cn-color-primary-hover);
-  font-size: var(--cn-font-size-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color var(--cn-transition);
-}
-
-.auth-chip:hover {
-  background: var(--cn-color-primary-soft-strong);
-}
-
-.auth-chip:focus-visible {
-  outline: none;
-  box-shadow: var(--cn-focus-ring);
-}
-
 @media (max-width: 560px) {
-  .auth-title {
-    font-size: 24px;
-  }
-
-  .auth-screen--login .auth-header {
-    margin-bottom: 36px;
-  }
-
   .auth-form__grid {
     grid-template-columns: 1fr;
     gap: 0;
-  }
-
-  .auth-form__content {
-    min-height: 0;
-  }
-
-  .login-captcha-slot {
-    min-height: 0;
-  }
-
-  .login-options {
-    margin-top: 4px;
   }
 }
 </style>

@@ -26,24 +26,26 @@
 
   --el-border-radius-base: var(--cn-radius-sm);
   --el-font-size-base: var(--cn-font-size-sm);
-  --el-component-size-large: 44px;
+  --el-component-size-large: 40px;
   --el-component-size: 36px;
 }
 
-/* 输入框：6px 圆角、1px 灰蓝边框，聚焦切主色，错误切红色 */
+/* 输入框：6px 圆角、1px 浅灰边框，聚焦主色 + 柔和光圈，错误切红色 */
 .el-input__wrapper {
-  padding: 1px 14px;
+  padding: 1px 12px;
   border-radius: var(--cn-radius-sm);
-  box-shadow: 0 0 0 1px var(--cn-color-input-border) inset;
+  box-shadow: 0 0 0 1px var(--cn-color-input-border-soft) inset;
   transition: box-shadow var(--cn-transition);
 }
 
 .el-input__wrapper:hover {
-  box-shadow: 0 0 0 1px #475569 inset;
+  box-shadow: 0 0 0 1px var(--cn-color-input-border-hover) inset;
 }
 
 .el-input__wrapper.is-focus {
-  box-shadow: 0 0 0 1px var(--cn-color-primary) inset;
+  box-shadow:
+    0 0 0 1px var(--cn-color-primary) inset,
+    0 0 0 3px var(--cn-color-focus-soft);
 }
 
 .el-form-item.is-error .el-input__wrapper {
@@ -52,7 +54,7 @@
 
 .el-input__inner {
   color: var(--cn-color-text);
-  font-size: var(--cn-font-size-base);
+  font-size: var(--cn-font-size-input);
 }
 
 /* 按钮 */
@@ -70,11 +72,23 @@
   --el-button-active-border-color: var(--cn-color-primary-active);
 }
 
-/* 表单标签：14px 灰蓝、半粗 */
+/* 表单标签：13px 深灰、中等字重 */
 .el-form-item__label {
-  color: var(--cn-color-text-secondary);
-  font-size: var(--cn-font-size-sm);
-  font-weight: 600;
+  color: var(--cn-color-text-label);
+  font-size: var(--cn-font-size-label);
+  font-weight: 500;
+}
+
+/* 表单校验错误：显示在对应输入框下方 */
+.el-form-item__error {
+  padding-top: 2px;
+  color: var(--cn-color-danger);
+  font-size: var(--cn-font-size-xs);
+  line-height: 1.4;
+}
+
+.el-form-item.is-error .captcha-input__box {
+  border-color: var(--cn-color-danger);
 }
 
 /* 复选框 */
@@ -85,10 +99,10 @@
 
 .el-checkbox__label {
   color: var(--cn-color-text-secondary);
-  font-size: var(--cn-font-size-base);
+  font-size: var(--cn-font-size-label);
   font-weight: 400;
 }
 
 .el-checkbox__inner {
-  border-color: var(--cn-color-input-border);
+  border-color: var(--cn-color-input-border-soft);
 }

@@ -36,7 +36,7 @@ const emit = defineEmits<{
     >
       <img v-if="captchaImage" class="captcha-input__image" :src="captchaImage" alt="图形验证码" />
       <span class="captcha-input__hint">
-        {{ captchaImage ? '· 换一张' : loading ? '加载中…' : '点击获取' }}
+        {{ captchaImage ? '换一张' : loading ? '加载中…' : '点击获取' }}
       </span>
     </button>
   </div>
@@ -45,7 +45,8 @@ const emit = defineEmits<{
 <style scoped>
 .captcha-input {
   display: flex;
-  gap: 16px;
+  align-items: center;
+  gap: 10px;
   width: 100%;
 }
 
@@ -56,23 +57,24 @@ const emit = defineEmits<{
 
 .captcha-input__box {
   display: inline-flex;
-  flex: 0 0 190px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 44px;
+  gap: 8px;
+  height: var(--cn-control-height);
   padding: 0 10px;
-  border: 1px solid var(--cn-color-input-border);
+  border: 1px solid var(--cn-color-input-border-soft);
   border-radius: var(--cn-radius-sm);
   background: var(--cn-color-surface);
   cursor: pointer;
+  user-select: none;
   transition:
     border-color var(--cn-transition),
     box-shadow var(--cn-transition);
 }
 
 .captcha-input__box:hover:not(:disabled) {
-  border-color: var(--cn-color-primary);
+  border-color: var(--cn-color-input-border-hover);
 }
 
 .captcha-input__box:focus-visible {
@@ -87,14 +89,19 @@ const emit = defineEmits<{
 
 .captcha-input__image {
   display: block;
-  height: 30px;
+  height: 28px;
   width: auto;
 }
 
 .captcha-input__hint {
-  color: var(--cn-color-text-secondary);
-  font-size: var(--cn-font-size-sm);
+  color: var(--cn-color-text-muted);
+  font-size: var(--cn-font-size-xs);
   white-space: nowrap;
+  transition: color var(--cn-transition);
+}
+
+.captcha-input__box:hover:not(:disabled) .captcha-input__hint {
+  color: var(--cn-color-primary);
 }
 
 .captcha-input.is-invalid .captcha-input__field :deep(.el-input__wrapper) {
@@ -103,15 +110,5 @@ const emit = defineEmits<{
 
 .captcha-input.is-invalid .captcha-input__box {
   border-color: var(--cn-color-danger);
-}
-
-@media (max-width: 420px) {
-  .captcha-input {
-    gap: 10px;
-  }
-
-  .captcha-input__box {
-    flex-basis: 150px;
-  }
 }
 </style>

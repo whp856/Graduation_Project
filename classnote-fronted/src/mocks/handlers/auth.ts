@@ -32,6 +32,8 @@ import {
 import { fail, ok } from '../response'
 
 const CAPTCHA_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const CAPTCHA_COLORS = ['#1e3a8a', '#0f766e', '#b45309', '#7c2d12', '#6d28d9', '#be123c', '#0f172a']
+const CAPTCHA_FONTS = ['Georgia, serif', 'Verdana, sans-serif', 'Courier, monospace']
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_RULES = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/]
 const PASSWORD_WEAK_MESSAGE =
@@ -68,15 +70,78 @@ function generateCaptchaCode(): string {
   return code
 }
 
+function randomBetween(min: number, max: number): number {
+  return min + Math.random() * (max - min)
+}
+
+function randomInt(min: number, max: number): number {
+  return Math.floor(randomBetween(min, max + 1))
+}
+
+function pickCaptchaColor(): string {
+  return CAPTCHA_COLORS[Math.floor(Math.random() * CAPTCHA_COLORS.length)] ?? '#0f172a'
+}
+
+function pickCaptchaFont(): string {
+  return CAPTCHA_FONTS[Math.floor(Math.random() * CAPTCHA_FONTS.length)] ?? 'Georgia, serif'
+}
+
+function renderCaptchaChar(char: string, index: number): string {
+  const x = 15 + index * 25 + randomBetween(-3, 3)
+  const y = 29 + randomBetween(-4, 4)
+  const angle = randomBetween(-28, 28).toFixed(1)
+  const skew = randomBetween(-12, 12).toFixed(1)
+  const size = randomInt(21, 27)
+  return (
+    `<text x="0" y="0" font-size="${size}" font-family="${pickCaptchaFont()}" font-weight="700" fill="${pickCaptchaColor()}" ` +
+    `transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle}) skewX(${skew})">${char}</text>`
+  )
+}
+
+function renderCaptchaLine(): string {
+  const x1 = randomBetween(-6, 28).toFixed(1)
+  const y1 = randomBetween(4, 36).toFixed(1)
+  const x2 = randomBetween(92, 126).toFixed(1)
+  const y2 = randomBetween(4, 36).toFixed(1)
+  const cx1 = randomBetween(20, 60).toFixed(1)
+  const cy1 = randomBetween(-6, 46).toFixed(1)
+  const cx2 = randomBetween(60, 100).toFixed(1)
+  const cy2 = randomBetween(-6, 46).toFixed(1)
+  const width = randomBetween(1, 1.9).toFixed(1)
+  const opacity = randomBetween(0.3, 0.55).toFixed(2)
+  return `<path d="M${x1} ${y1} C${cx1} ${cy1} ${cx2} ${cy2} ${x2} ${y2}" fill="none" stroke="${pickCaptchaColor()}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linecap="round"/>`
+}
+
+function renderCaptchaDot(): string {
+  const cx = randomBetween(0, 120).toFixed(1)
+  const cy = randomBetween(0, 40).toFixed(1)
+  const r = randomBetween(0.6, 1.5).toFixed(1)
+  const opacity = randomBetween(0.25, 0.55).toFixed(2)
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${pickCaptchaColor()}" fill-opacity="${opacity}"/>`
+}
+
 function renderCaptchaSvg(code: string): string {
-  const letters = code
-    .split('')
-    .map((char, index) => {
-      const x = 8 + index * 22
-      return `<text x="${x}" y="29" font-size="20" font-family="monospace" font-weight="600" fill="#0f172a">${char}</text>`
-    })
-    .join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="36" role="img" aria-label="captcha">${letters}</svg>`
+  const seed = randomInt(1, 9999)
+  const chars = code.split('').map(renderCaptchaChar).join('')
+  const lines = Array.from({ length: 4 }, renderCaptchaLine).join('')
+  const dots = Array.from({ length: 30 }, renderCaptchaDot).join('')
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40" role="img" aria-label="captcha">' +
+    '<defs>' +
+    '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="#eef4ff"/><stop offset="1" stop-color="#f8fafc"/>' +
+    '</linearGradient>' +
+    `<filter id="warp" x="-10%" y="-20%" width="120%" height="140%">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.03 0.08" numOctaves="1" seed="${seed}" result="noise"/>` +
+    '<feDisplacementMap in="SourceGraphic" in2="noise" scale="3" xChannelSelector="R" yChannelSelector="G"/>' +
+    '</filter>' +
+    '</defs>' +
+    '<rect width="120" height="40" fill="url(#bg)"/>' +
+    `<g>${dots}</g>` +
+    `<g filter="url(#warp)">${chars}</g>` +
+    `<g>${lines}</g>` +
+    '</svg>'
+  )
 }
 
 function generateEmailCode(): string {
