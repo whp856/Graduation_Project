@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode mock",
+    "dev:mock": "vite --mode mock",
+    "dev:real": "vite --mode real",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "test:unit": "vitest",
@@ -16,6 +18,9 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "axios": "^1.23.0",
+    "echarts": "^6.1.0",
+    "element-plus": "^2.14.10",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1"
@@ -35,6 +40,7 @@
     "eslint-plugin-vue": "~10.13.0",
     "jiti": "^2.7.0",
     "jsdom": "^31.0.1",
+    "msw": "^3.0.13",
     "npm-run-all2": "^9.1.0",
     "oxlint": "~1.97.0",
     "prettier": "3.10.2",
