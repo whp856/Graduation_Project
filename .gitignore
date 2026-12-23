@@ -1,0 +1,33 @@
+# ===== 依赖目录（前端全仓兜底）=====
+node_modules/
+
+# ===== 构建产物 =====
+dist/
+dist-ssr/
+
+# ===== 测试与覆盖率 =====
+coverage/
+
+
+# ===== 日志 =====
+logs/
+*.log
+
+# ===== 环境变量与密钥（禁止入库）=====
+.env
+.env.*
+# 前端 mock/real 模式配置只含公开信息，需要入库
+!.env.mock
+!.env.real
+!.env.production
+
+
+# ===== 工具缓存 =====
+.eslintcache
+.vite/
+
+# ===== 编辑器个人配置（保留团队共享的扩展推荐）=====
+.vscode/*
+!.vscode/extensions.json
+
+# ===== 操作系统临时文件 =====
